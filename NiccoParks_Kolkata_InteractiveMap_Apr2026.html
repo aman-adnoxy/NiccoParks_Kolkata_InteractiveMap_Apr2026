@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nicco Parks Campaign - Interactive Map</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: #f5f5f5;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+
+        /* Control Panel (Top Right) */
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            padding: 16px;
+            z-index: 100;
+            max-width: 280px;
+            font-size: 13px;
+        }
+
+        .control-panel h3 {
+            margin-bottom: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #222;
+        }
+
+        .control-panel .layer-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .control-panel input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+
+        .control-panel label {
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .control-panel .icon {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            margin-right: 6px;
+            border-radius: 2px;
+        }
+
+        /* Legend (Bottom Left) */
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            padding: 16px;
+            z-index: 100;
+            font-size: 12px;
+            max-width: 250px;
+        }
+
+        .legend h4 {
+            margin-bottom: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #222;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .legend-item .color-box {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            margin-right: 8px;
+            border-radius: 2px;
+        }
+
+        /* Detail Panel (Right Side) */
+        .detail-panel {
+            position: absolute;
+            right: -350px;
+            top: 0;
+            width: 350px;
+            height: 100vh;
+            background: white;
+            box-shadow: -2px 0 8px rgba(0,0,0,0.15);
+            z-index: 200;
+            overflow-y: auto;
+            transition: right 0.2s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-panel.open {
+            right: 0;
+        }
+
+        .detail-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            flex-shrink: 0;
+        }
+
+        .detail-panel-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #222;
+        }
+
+        .detail-panel-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .detail-panel-close:hover {
+            color: #333;
+        }
+
+        .detail-panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .detail-section {
+            margin-bottom: 16px;
+        }
+
+        .detail-section-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #999;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .detail-row-label {
+            font-weight: 500;
+            color: #666;
+        }
+
+        .detail-row-value {
+            color: #222;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        /* Loading Indicator */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .loading-overlay.hidden {
+            display: none;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .control-panel {
+                top: auto;
+                right: 10px;
+                bottom: 100px;
+                max-width: calc(100% - 20px);
+                font-size: 12px;
+                padding: 12px;
+            }
+
+            .control-panel h3 {
+                font-size: 13px;
+                margin-bottom: 10px;
+            }
+
+            .control-panel .layer-item {
+                margin-bottom: 8px;
+            }
+
+            .legend {
+                bottom: 10px;
+                left: 10px;
+                font-size: 11px;
+                max-width: calc(100% - 20px);
+                padding: 12px;
+            }
+
+            .legend h4 {
+                font-size: 12px;
+                margin-bottom: 8px;
+            }
+
+            .legend-item {
+                margin-bottom: 6px;
+                font-size: 10px;
+            }
+
+            .legend-item .color-box {
+                width: 12px;
+                height: 12px;
+            }
+
+            .detail-panel {
+                width: 100%;
+                right: -100%;
+            }
+
+            .detail-panel-header {
+                padding: 12px;
+            }
+
+            .detail-panel-header h3 {
+                font-size: 14px;
+            }
+
+            .detail-panel-content {
+                font-size: 12px;
+                padding: 12px;
+            }
+
+            .detail-row {
+                margin-bottom: 6px;
+                font-size: 12px;
+            }
+
+            .leaflet-control {
+                margin: 10px !important;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                font-size: 14px;
+            }
+
+            .control-panel {
+                bottom: 80px;
+                right: 5px;
+                padding: 10px;
+                max-width: calc(100% - 10px);
+                font-size: 11px;
+            }
+
+            .control-panel h3 {
+                font-size: 12px;
+                margin-bottom: 8px;
+            }
+
+            .control-panel .layer-item {
+                margin-bottom: 6px;
+            }
+
+            .control-panel .icon {
+                width: 10px;
+                height: 10px;
+                margin-right: 4px;
+            }
+
+            .legend {
+                bottom: 5px;
+                left: 5px;
+                padding: 10px;
+                max-width: calc(100% - 10px);
+                font-size: 10px;
+            }
+
+            .legend h4 {
+                font-size: 11px;
+                margin-bottom: 6px;
+            }
+
+            .legend-item {
+                margin-bottom: 4px;
+                font-size: 9px;
+            }
+
+            .legend-item .color-box {
+                width: 10px;
+                height: 10px;
+                margin-right: 6px;
+            }
+
+            .detail-panel {
+                width: 100%;
+                right: -100%;
+            }
+
+            .detail-panel-header {
+                padding: 10px;
+            }
+
+            .detail-panel-header h3 {
+                font-size: 13px;
+            }
+
+            .detail-panel-close {
+                width: 28px;
+                height: 28px;
+                font-size: 20px;
+            }
+
+            .detail-panel-content {
+                font-size: 11px;
+                padding: 10px;
+            }
+
+            .detail-row {
+                margin-bottom: 4px;
+                font-size: 11px;
+            }
+
+            .detail-row-label {
+                font-size: 10px;
+            }
+
+            .detail-row-value {
+                font-size: 11px;
+            }
+        }
+
+        /* Refinements for visual polish */
+        .control-panel, .legend {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            backdrop-filter: blur(10px);
+        }
+
+        .detail-panel {
+            box-shadow: -4px 0 12px rgba(0,0,0,0.15);
+        }
+
+        /* Glow filters for SVG/Canvas map elements */
+        .glow-origin {
+            filter: drop-shadow(0 0 10px rgba(65,105,225,0.8)) drop-shadow(0 0 20px rgba(65,105,225,0.5)) drop-shadow(0 0 40px rgba(65,105,225,0.2));
+        }
+        .glow-cluster {
+            filter: drop-shadow(0 0 10px rgba(46,204,113,0.8)) drop-shadow(0 0 20px rgba(46,204,113,0.5)) drop-shadow(0 0 40px rgba(46,204,113,0.2));
+        }
+        .glow-corridor {
+            filter: drop-shadow(0 0 4px rgba(255,107,107,0.6)) drop-shadow(0 0 8px rgba(255,107,107,0.3));
+        }
+        .glow-corridor-med {
+            filter: drop-shadow(0 0 4px rgba(255,165,0,0.6)) drop-shadow(0 0 8px rgba(255,165,0,0.3));
+        }
+        .glow-corridor-low {
+            filter: drop-shadow(0 0 4px rgba(255,215,0,0.6)) drop-shadow(0 0 8px rgba(255,215,0,0.3));
+        }
+        .glow-corridor-inactive {
+            filter: drop-shadow(0 0 3px rgba(255,215,0,0.3));
+        }
+
+        /* Intercept DEMAND_OVERRIDE gold ring glow */
+        .glow-demand {
+            filter: drop-shadow(0 0 4px rgba(231,76,60,0.6)) drop-shadow(0 0 8px rgba(255,215,0,0.4));
+        }
+
+        .detail-panel.open {
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                right: -350px;
+            }
+            to {
+                right: 0;
+            }
+        }
+
+        /* Leaflet control positioning improvements */
+        .leaflet-control-zoom {
+            margin: 10px !important;
+        }
+
+        /* Hover effects */
+        .control-panel .layer-item label:hover {
+            opacity: 0.8;
+            cursor: pointer;
+        }
+
+        .legend-item:hover {
+            opacity: 0.8;
+        }
+
+        /* Info Panel (Bottom Right) */
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.95);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            font-size: 12px;
+            max-width: 320px;
+            max-height: 70vh;
+            overflow-y: auto;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+        }
+
+        .info-panel.collapsed {
+            max-height: 44px;
+            overflow: hidden;
+        }
+
+        .info-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .info-panel-header h4 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #222;
+            margin: 0;
+        }
+
+        .info-panel-toggle {
+            font-size: 16px;
+            color: #999;
+            transition: transform 0.2s;
+        }
+
+        .info-panel.collapsed .info-panel-toggle {
+            transform: rotate(180deg);
+        }
+
+        .info-panel-body {
+            padding: 0 16px 16px;
+        }
+
+        .info-section {
+            margin-bottom: 14px;
+        }
+
+        .info-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-section-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #444;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .info-section-title .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .info-section p {
+            color: #555;
+            line-height: 1.5;
+            margin: 0;
+            padding-left: 16px;
+        }
+
+        /* Better button styling */
+        .detail-panel-close:active {
+            transform: scale(0.95);
+        }
+
+        /* Scrollbar styling for detail panel */
+        .detail-panel-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .detail-panel-content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .detail-panel-content::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        .detail-panel-content::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Layer Controls (Top Right) -->
+    <div class="control-panel">
+        <h3>Map Layers</h3>
+        <div class="layer-item">
+            <input type="checkbox" id="toggle-origins" checked>
+            <label for="toggle-origins">
+                <span class="icon" style="background: #4169E1;"></span>
+                Origins
+            </label>
+        </div>
+        <div class="layer-item">
+            <input type="checkbox" id="toggle-corridors" checked>
+            <label for="toggle-corridors">
+                <span class="icon" style="background: #FF6B6B;"></span>
+                Corridors
+            </label>
+        </div>
+        <div class="layer-item">
+            <input type="checkbox" id="toggle-clusters" checked>
+            <label for="toggle-clusters">
+                <span class="icon" style="background: #2ecc71;"></span>
+                Clusters
+            </label>
+        </div>
+        <div class="layer-item">
+            <input type="checkbox" id="toggle-intercepts" checked>
+            <label for="toggle-intercepts">
+                <span class="icon" style="background: #9b59b6;"></span>
+                Intercepts
+            </label>
+        </div>
+        <div class="layer-item">
+            <input type="checkbox" id="toggle-hexes" checked>
+            <label for="toggle-hexes">
+                <span class="icon" style="background: #FFD700;"></span>
+                Top 50 Hexes
+            </label>
+        </div>
+    </div>
+
+    <!-- Legend (Bottom Left) -->
+    <div class="legend">
+        <h4>Legend</h4>
+        <div class="legend-item">
+            <span class="color-box" style="background: #4169E1;"></span>
+            <span>Origins</span>
+        </div>
+        <div class="legend-item">
+            <span style="display:inline-block;width:20px;height:3px;background:#FF4B4B;margin-right:8px;vertical-align:middle;"></span>
+            <span>Corridor (top)</span>
+        </div>
+        <div class="legend-item">
+            <span style="display:inline-block;width:20px;height:3px;background:#FF8C42;margin-right:8px;vertical-align:middle;"></span>
+            <span>Corridor (strong)</span>
+        </div>
+        <div class="legend-item">
+            <span style="display:inline-block;width:20px;height:3px;background:#FFC857;margin-right:8px;vertical-align:middle;"></span>
+            <span>Corridor (good)</span>
+        </div>
+        <div class="legend-item">
+            <span style="display:inline-block;width:20px;height:2px;background:#B8D4E3;border-top:2px dashed #B8D4E3;margin-right:8px;vertical-align:middle;"></span>
+            <span>Corridor (inactive)</span>
+        </div>
+        <div class="legend-item">
+            <span class="color-box" style="background: #2ecc71;"></span>
+            <span>Clusters</span>
+        </div>
+        <div class="legend-item">
+            <span class="color-box" style="background: #9b59b6;"></span>
+            <span>Intercept (Entry/Mid)</span>
+        </div>
+        <div class="legend-item">
+            <span class="color-box" style="background: #3498db;"></span>
+            <span>Intercept (Origin Anchor)</span>
+        </div>
+        <div class="legend-item">
+            <span class="color-box" style="background: #e74c3c; border: 2px solid gold;"></span>
+            <span>Intercept (Demand Override)</span>
+        </div>
+        <div class="legend-item">
+            <span class="color-box" style="background: #8B1A1A;"></span>
+            <span>Top 50 Hexes</span>
+        </div>
+        <div class="legend-item">
+            <span style="font-size: 18px; margin-right: 6px;">&#11088;</span>
+            <span>Nicco Park</span>
+        </div>
+    </div>
+
+    <!-- Info Panel (Bottom Right) -->
+    <div class="info-panel" id="infoPanel">
+        <div class="info-panel-header" onclick="toggleInfoPanel()">
+            <h4>About This Map</h4>
+            <span class="info-panel-toggle">&#9660;</span>
+        </div>
+        <div class="info-panel-body">
+            <div class="info-section">
+                <div class="info-section-title">
+                    <span class="dot" style="background:#4169E1;"></span>
+                    Origins
+                </div>
+                <p>Where your audience lives. These are residential clusters identified by persona type &mdash; families, students, shoppers. Each dot represents a group of homes that produce campaign viewers.</p>
+            </div>
+            <div class="info-section">
+                <div class="info-section-title">
+                    <span class="dot" style="background:#2ecc71;"></span>
+                    Clusters
+                </div>
+                <p>Geographic hotspots where multiple high-demand hexes group together. A cluster with many Tier A hexes indicates a premium concentration of ad value.</p>
+            </div>
+            <div class="info-section">
+                <div class="info-section-title">
+                    <span class="dot" style="background:#8B1A1A;"></span>
+                    Top 50 Hexes
+                </div>
+                <p>The 50 highest-scoring H3 hexagonal zones ranked by demand score. Each hex represents a ~1km&sup2; area where audience concentration and commercial activity are strongest. These are candidate billboard placement zones.</p>
+            </div>
+            <div class="info-section">
+                <div class="info-section-title">
+                    <span class="dot" style="background:#9b59b6;"></span>
+                    Intercepts
+                </div>
+                <p>Recommended billboard placement points along movement corridors. Numbered by priority rank. Types include Entry Nodes (corridor entry), Mid Points (corridor midpoint), Origin Anchors (near residential zones), and Demand Overrides (top demand hexes placed regardless of corridor).</p>
+            </div>
+            <div class="info-section">
+                <div class="info-section-title">
+                    <span class="dot" style="background:#FF4B4B;"></span>
+                    Corridors
+                </div>
+                <p>Movement flows showing how audiences travel between origins and the destination (Nicco Park). Solid lines are active corridors funded in the plan. Dashed lines are inactive &mdash; detected but not budgeted. Thickness reflects traffic intensity.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail Panel (Right Slide-In) -->
+    <div class="detail-panel" id="detailPanel">
+        <div class="detail-panel-header">
+            <h3 id="detailTitle">Details</h3>
+            <button class="detail-panel-close" onclick="closeDetailPanel()">&times;</button>
+        </div>
+        <div class="detail-panel-content" id="detailContent">
+            <!-- Content injected by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div>Loading map...</div>
+    </div>
+
+    <!-- Leaflet Library -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Map Data Loading -->
+    <script>
+        // Embedded map data (minified from nicco_parks_output_minimal.json)
+        // This makes the HTML file completely self-contained
+        const mapData = {"campaign_meta":{"run_id":"b1f79db0-c2bc-4787-8dfa-d6e0ad697b90","city":"kolkata","engine_version":"v2.0","timestamp":""},"map_for_deck":{"journey":{"origin_clusters":[{"persona":"FAMILY_RESIDENTIAL","centroid":[22.483368,88.282467],"hex_count":2,"density":"PREMIUM"},{"persona":"FAMILY_RESIDENTIAL","centroid":[22.657562,88.341919],"hex_count":1,"density":"HIGH DENSITY"},{"persona":"YOUTH_STUDENT","centroid":[22.596475,88.414166],"hex_count":1,"density":"ELITE"},{"persona":"YOUTH_STUDENT","centroid":[22.580618,88.460587],"hex_count":1,"density":"PREMIUM"},{"persona":"YOUTH_STUDENT","centroid":[22.500404,88.36616],"hex_count":1,"density":"PREMIUM"}],"destination_areas":[{"locality_key":"NICCO_PARK_AREA","hex_id":"883cf2c6d5fffff","status":"FULFILLED"}]},"corridors":[{"corridor_name":"Corridor 1","assigned_group":"MEMORY_BUILD","flow_rank":1,"flow_id":"corridor_0","hex_count":58,"movement_score":0.94,"distance_km":14.1,"corridor_score":0.9694,"intensity_pct":97,"origin_centroid":[22.606416,88.287008],"destination_centroid":[22.529667,88.396191],"spline_path":[[22.606416,88.287008],[22.579859,88.309123],[22.558215,88.334692],[22.541485,88.363715],[22.529667,88.396191]]},{"corridor_name":"Corridor 2","assigned_group":"REINFORCE","flow_rank":2,"flow_id":"corridor_1","hex_count":40,"movement_score":0.95,"distance_km":8.8,"corridor_score":0.9395,"intensity_pct":98,"origin_centroid":[22.463393,88.349886],"destination_centroid":[22.529667,88.396191],"spline_path":[[22.463393,88.349886],[22.476836,88.365936],[22.492363,88.379003],[22.509973,88.389088],[22.529667,88.396191]]},{"corridor_name":"Corridor 3","assigned_group":"REINFORCE","flow_rank":3,"flow_id":"corridor_2","hex_count":43,"movement_score":0.92,"distance_km":9.4,"corridor_score":0.9266,"intensity_pct":95,"origin_centroid":[22.657562,88.341919],"destination_centroid":[22.575144,88.360919],"spline_path":[[22.657562,88.341919],[22.635675,88.341106],[22.614643,88.344001],[22.594466,88.350606],[22.575144,88.360919]]},{"corridor_name":"Corridor 4","assigned_group":"INTENT_CAPTURE","flow_rank":4,"flow_id":"corridor_3","hex_count":28,"movement_score":0.97,"distance_km":7.7,"corridor_score":0.915,"intensity_pct":100,"origin_centroid":[22.596475,88.414166],"destination_centroid":[22.529667,88.396191],"spline_path":[[22.596475,88.414166],[22.580986,88.405162],[22.564689,88.399166],[22.547582,88.396175],[22.529667,88.396191]]},{"corridor_name":"Corridor 5","assigned_group":"INTENT_CAPTURE","flow_rank":5,"flow_id":"corridor_4","hex_count":54,"movement_score":0.86,"distance_km":10.8,"corridor_score":0.9139,"intensity_pct":89,"origin_centroid":[22.500404,88.36616],"destination_centroid":[22.589116,88.409017],"spline_path":[[22.500404,88.36616],[22.519689,88.382862],[22.540903,88.395572],[22.564045,88.404291],[22.589116,88.409017]]},{"corridor_name":"Corridor 6","assigned_group":null,"flow_rank":6,"flow_id":"corridor_5","hex_count":34,"movement_score":0.92,"distance_km":16.2,"corridor_score":0.9035,"intensity_pct":95,"origin_centroid":[22.580618,88.460587],"destination_centroid":[22.50115,88.328372],"spline_path":[[22.580618,88.460587],[22.569676,88.422169],[22.552784,88.387327],[22.529942,88.356062],[22.50115,88.328372]]},{"corridor_name":"Corridor 7","assigned_group":null,"flow_rank":7,"flow_id":"corridor_6","hex_count":30,"movement_score":0.92,"distance_km":5.8,"corridor_score":0.8928,"intensity_pct":95,"origin_centroid":[22.523055,88.35325],"destination_centroid":[22.575144,88.360919],"spline_path":[[22.523055,88.35325],[22.53556,88.358683],[22.548409,88.361772],[22.561604,88.362518],[22.575144,88.360919]]},{"corridor_name":"Corridor 8","assigned_group":null,"flow_rank":8,"flow_id":"corridor_7","hex_count":31,"movement_score":0.87,"distance_km":9.4,"corridor_score":0.8659,"intensity_pct":90,"origin_centroid":[22.50758,88.380753],"destination_centroid":[22.59005,88.361761],"spline_path":[[22.50758,88.380753],[22.529479,88.381571],[22.550524,88.378679],[22.570714,88.372075],[22.59005,88.361761]]}],"placement_points":[{"rank":1,"hex_id":"883cf2c541fffff","centroid":[22.478311,88.350727],"priority_type":"ENTRY_NODE","demand_score":0.8682,"priority_score":0.7814,"rationale":"Spline t=0.15 \u2014 entry node of corridor, demand 0.8682"},{"rank":2,"hex_id":"883cf2d483fffff","centroid":[22.62004,88.353993],"priority_type":"MID_POINT","demand_score":0.8454,"priority_score":0.7186,"rationale":"Spline t=0.45 \u2014 mid point of corridor, demand 0.8454"},{"rank":3,"hex_id":"883cf2d5b9fffff","centroid":[22.560976,88.322283],"priority_type":"MID_POINT","demand_score":0.8356,"priority_score":0.7103,"rationale":"Spline t=0.4 \u2014 mid point of corridor, demand 0.8356"},{"rank":4,"hex_id":"883cf2c443fffff","centroid":[22.529667,88.396191],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9364,"priority_score":0.6555,"rationale":"Top-1 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9364)"},{"rank":5,"hex_id":"883cf2c6e1fffff","centroid":[22.559111,88.41678],"priority_type":"MID_POINT","demand_score":0.7702,"priority_score":0.6547,"rationale":"Spline t=0.55 \u2014 mid point of corridor, demand 0.7702"},{"rank":6,"hex_id":"883cf2c647fffff","centroid":[22.575144,88.360919],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9305,"priority_score":0.6513,"rationale":"Top-2 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9305)"},{"rank":7,"hex_id":"883cf2c553fffff","centroid":[22.485111,88.384213],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9283,"priority_score":0.6498,"rationale":"Top-3 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9283)"},{"rank":8,"hex_id":"883cf2c64bfffff","centroid":[22.59005,88.361761],"priority_type":"DEMAND_OVERRIDE","demand_score":0.925,"priority_score":0.6475,"rationale":"Top-4 global hex \u2014 CORRIDOR_ANCHORED (demand 0.925)"},{"rank":9,"hex_id":"883cf2c729fffff","centroid":[22.50115,88.328372],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9235,"priority_score":0.6464,"rationale":"Top-5 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9235)"},{"rank":10,"hex_id":"883cf2c70dfffff","centroid":[22.516063,88.329212],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9227,"priority_score":0.6459,"rationale":"Top-6 global hex \u2014 CORRIDOR_EXTENSION (demand 0.9227)"},{"rank":11,"hex_id":"883cf2c711fffff","centroid":[22.522868,88.362698],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9207,"priority_score":0.6445,"rationale":"Top-7 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9207)"},{"rank":12,"hex_id":"883cf28927fffff","centroid":[22.589116,88.409017],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9201,"priority_score":0.6441,"rationale":"Top-8 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9201)"},{"rank":13,"hex_id":"883cf2c761fffff","centroid":[22.508884,88.314623],"priority_type":"DEMAND_OVERRIDE","demand_score":0.9181,"priority_score":0.6427,"rationale":"Top-9 global hex \u2014 CORRIDOR_EXTENSION (demand 0.9181)"},{"rank":14,"hex_id":"883cf2c425fffff","centroid":[22.484922,88.393661],"priority_type":"MID_POINT","demand_score":0.7316,"priority_score":0.6219,"rationale":"Spline t=0.5 \u2014 mid point of corridor, demand 0.7316"},{"rank":15,"hex_id":"883cf2c71dfffff","centroid":[22.523055,88.35325],"priority_type":"ORIGIN_ANCHOR","demand_score":0.8287,"priority_score":0.5801,"rationale":"Residential Dense, Tier B, demand 0.8287"},{"rank":16,"hex_id":"883cf28923fffff","centroid":[22.596475,88.414166],"priority_type":"ORIGIN_ANCHOR","demand_score":0.8208,"priority_score":0.5746,"rationale":"Education Residential, Tier B, demand 0.8208"},{"rank":17,"hex_id":"883cf2c461fffff","centroid":[22.50758,88.380753],"priority_type":"ORIGIN_ANCHOR","demand_score":0.8088,"priority_score":0.5662,"rationale":"Residential Dense, Tier B, demand 0.8088"}],"clusters":[{"cluster_id":"cluster_01","centroid":[22.515774,88.357746],"hex_ids":["883cf2c443fffff","883cf2c441fffff","883cf2c447fffff","883cf2c409fffff","883cf2c45dfffff","883cf2c44bfffff","883cf2c44dfffff","883cf2c445fffff","883cf2c449fffff","883cf2c46bfffff"],"density":""},{"cluster_id":"cluster_02","centroid":[22.58948,88.37873],"hex_ids":["883cf2c647fffff","883cf2c645fffff","883cf2c66bfffff","883cf2c60dfffff","883cf2c609fffff","883cf2c643fffff","883cf2c641fffff","883cf2c669fffff","883cf2c663fffff","883cf2c601fffff"],"density":""},{"cluster_id":"cluster_03","centroid":[22.578357,88.449417],"hex_ids":["883cf2c69dfffff","883cf2c6d7fffff","883cf2c6d5fffff","883cf2c6c3fffff","883cf2c6cbfffff"],"density":""},{"cluster_id":"cluster_06","centroid":[22.547282,88.25847],"hex_ids":["883cf2c2ddfffff","883cf2c2cbfffff","883cf2c2d9fffff","883cf2d537fffff","883cf2c2c9fffff","883cf2d535fffff","883cf2c2dbfffff","883cf2d531fffff","883cf2d53dfffff","883cf2c2d3fffff"],"density":""},{"cluster_id":"cluster_05","centroid":[22.572753,88.319569],"hex_ids":["883cf2d595fffff","883cf2d583fffff","883cf2d5b9fffff","883cf2d591fffff","883cf2d59dfffff","883cf2d581fffff","883cf2d587fffff","883cf2d58bfffff","883cf2d59bfffff","883cf2d599fffff"],"density":""},{"cluster_id":"cluster_04","centroid":[22.618359,88.439067],"hex_ids":["883cf28917fffff","883cf2893bfffff","883cf289edfffff","883cf289e9fffff","883cf28913fffff","883cf28911fffff","883cf28933fffff","883cf2891bfffff","883cf2891dfffff","883cf28903fffff"],"density":""},{"cluster_id":"cluster_18","centroid":[],"hex_ids":["883cf2c743fffff","883cf2c709fffff"],"density":""},{"cluster_id":"cluster_07","centroid":[],"hex_ids":["883cf2c46dfffff","883cf2c461fffff","883cf2c463fffff","883cf2c429fffff","883cf2c42dfffff","883cf2c421fffff","883cf2c42bfffff","883cf2c425fffff","883cf2c423fffff","883cf2c43dfffff"],"density":""},{"cluster_id":"cluster_16","centroid":[],"hex_ids":["883cf2c605fffff","883cf2c629fffff","883cf2c62bfffff","883cf2c623fffff","883cf2c63dfffff"],"density":""},{"cluster_id":"cluster_13","centroid":[],"hex_ids":["883cf2c63bfffff","883cf2c633fffff","883cf2c6edfffff","883cf2c617fffff","883cf2c615fffff","883cf2c6e1fffff","883cf2c603fffff"],"density":""},{"cluster_id":"cluster_08","centroid":[],"hex_ids":["883cf2c557fffff","883cf2c555fffff","883cf2c50bfffff","883cf2c51dfffff","883cf2c501fffff","883cf2c503fffff","883cf2c511fffff","883cf2c513fffff","883cf2c5cdfffff"],"density":""},{"cluster_id":"cluster_15","centroid":[],"hex_ids":["883cf2d4bdfffff","883cf2d4b5fffff","883cf2d4b9fffff"],"density":""},{"cluster_id":"cluster_14","centroid":[],"hex_ids":["883cf28969fffff","883cf2d497fffff","883cf2896dfffff","883cf2896bfffff","883cf28945fffff","883cf2d493fffff","883cf2d491fffff","883cf28965fffff","883cf2890dfffff","883cf28947fffff"],"density":""},{"cluster_id":"cluster_17","centroid":[],"hex_ids":["883cf2c549fffff","883cf2c727fffff","883cf2c54bfffff","883cf2c721fffff"],"density":""},{"cluster_id":"cluster_10","centroid":[],"hex_ids":["883cf2c293fffff","883cf2c297fffff"],"density":""}]},"top_50_hexes":[{"rank":1,"hex_id":"883cf2c443fffff","tier":"A","effective_score":0.9444,"demand_score":0.9364,"movement_score":0},{"rank":2,"hex_id":"883cf2c647fffff","tier":"A","effective_score":0.9391,"demand_score":0.9305,"movement_score":0},{"rank":3,"hex_id":"883cf2c553fffff","tier":"A","effective_score":0.9372,"demand_score":0.9283,"movement_score":0},{"rank":4,"hex_id":"883cf2c64bfffff","tier":"A","effective_score":0.9343,"demand_score":0.925,"movement_score":0},{"rank":5,"hex_id":"883cf2c729fffff","tier":"A","effective_score":0.9331,"demand_score":0.9235,"movement_score":0},{"rank":6,"hex_id":"883cf2c70dfffff","tier":"A","effective_score":0.9323,"demand_score":0.9227,"movement_score":0},{"rank":7,"hex_id":"883cf2c711fffff","tier":"A","effective_score":0.9306,"demand_score":0.9207,"movement_score":0},{"rank":8,"hex_id":"883cf28927fffff","tier":"A","effective_score":0.9299,"demand_score":0.9201,"movement_score":0},{"rank":9,"hex_id":"883cf2c761fffff","tier":"A","effective_score":0.9283,"demand_score":0.9181,"movement_score":0},{"rank":10,"hex_id":"883cf2c641fffff","tier":"A","effective_score":0.9275,"demand_score":0.9173,"movement_score":0},{"rank":11,"hex_id":"883cf2c445fffff","tier":"A","effective_score":0.926,"demand_score":0.9154,"movement_score":0},{"rank":12,"hex_id":"883cf2c715fffff","tier":"A","effective_score":0.9255,"demand_score":0.9148,"movement_score":0},{"rank":13,"hex_id":"883cf2c703fffff","tier":"A","effective_score":0.9252,"demand_score":0.9145,"movement_score":0},{"rank":14,"hex_id":"883cf2c45dfffff","tier":"A","effective_score":0.9245,"demand_score":0.9137,"movement_score":0},{"rank":15,"hex_id":"883cf2c753fffff","tier":"A","effective_score":0.9219,"demand_score":0.9107,"movement_score":0},{"rank":16,"hex_id":"883cf2c767fffff","tier":"A","effective_score":0.9192,"demand_score":0.9076,"movement_score":0},{"rank":17,"hex_id":"883cf2c643fffff","tier":"A","effective_score":0.9169,"demand_score":0.9052,"movement_score":0},{"rank":18,"hex_id":"883cf2c441fffff","tier":"A","effective_score":0.916,"demand_score":0.904,"movement_score":0},{"rank":19,"hex_id":"883cf2c0dbfffff","tier":"A","effective_score":0.9157,"demand_score":0.9037,"movement_score":0},{"rank":20,"hex_id":"883cf2c765fffff","tier":"A","effective_score":0.9151,"demand_score":0.9029,"movement_score":0},{"rank":21,"hex_id":"883cf2c76dfffff","tier":"A","effective_score":0.9141,"demand_score":0.9018,"movement_score":0},{"rank":22,"hex_id":"883cf2c763fffff","tier":"A","effective_score":0.9125,"demand_score":0.9,"movement_score":0},{"rank":23,"hex_id":"883cf2c69dfffff","tier":"A","effective_score":0.9111,"demand_score":0.8989,"movement_score":0},{"rank":24,"hex_id":"883cf28905fffff","tier":"A","effective_score":0.9089,"demand_score":0.8961,"movement_score":0},{"rank":25,"hex_id":"883cf2c465fffff","tier":"A","effective_score":0.9037,"demand_score":0.8899,"movement_score":0},{"rank":26,"hex_id":"883cf2c70bfffff","tier":"A","effective_score":0.9034,"demand_score":0.8896,"movement_score":0},{"rank":27,"hex_id":"883cf2c609fffff","tier":"A","effective_score":0.9033,"demand_score":0.8897,"movement_score":0},{"rank":28,"hex_id":"883cf2c409fffff","tier":"A","effective_score":0.9019,"demand_score":0.8878,"movement_score":0},{"rank":29,"hex_id":"883cf2c65dfffff","tier":"A","effective_score":0.9004,"demand_score":0.8864,"movement_score":0},{"rank":30,"hex_id":"883cf2c701fffff","tier":"A","effective_score":0.9003,"demand_score":0.8861,"movement_score":0},{"rank":31,"hex_id":"883cf28917fffff","tier":"A","effective_score":0.8977,"demand_score":0.8839,"movement_score":0},{"rank":32,"hex_id":"883cf2c613fffff","tier":"A","effective_score":0.8972,"demand_score":0.8827,"movement_score":0},{"rank":33,"hex_id":"883cf2c0d3fffff","tier":"A","effective_score":0.8956,"demand_score":0.8807,"movement_score":0},{"rank":34,"hex_id":"883cf2c717fffff","tier":"A","effective_score":0.8953,"demand_score":0.8803,"movement_score":0},{"rank":35,"hex_id":"883cf2c73bfffff","tier":"A","effective_score":0.8952,"demand_score":0.8801,"movement_score":0},{"rank":36,"hex_id":"883cf2c705fffff","tier":"A","effective_score":0.8941,"demand_score":0.8789,"movement_score":0},{"rank":37,"hex_id":"883cf2c551fffff","tier":"A","effective_score":0.8921,"demand_score":0.8767,"movement_score":0},{"rank":38,"hex_id":"883cf2c60dfffff","tier":"A","effective_score":0.891,"demand_score":0.8757,"movement_score":0},{"rank":39,"hex_id":"883cf28901fffff","tier":"A","effective_score":0.8903,"demand_score":0.8748,"movement_score":0},{"rank":40,"hex_id":"883cf2c637fffff","tier":"A","effective_score":0.8899,"demand_score":0.8741,"movement_score":0},{"rank":41,"hex_id":"883cf2d595fffff","tier":"A","effective_score":0.8897,"demand_score":0.8749,"movement_score":0},{"rank":42,"hex_id":"883cf28963fffff","tier":"A","effective_score":0.8895,"demand_score":0.874,"movement_score":0},{"rank":43,"hex_id":"883cf2c467fffff","tier":"A","effective_score":0.8887,"demand_score":0.8728,"movement_score":0},{"rank":44,"hex_id":"883cf2d4b7fffff","tier":"A","effective_score":0.8886,"demand_score":0.8729,"movement_score":0},{"rank":45,"hex_id":"883cf28907fffff","tier":"A","effective_score":0.8882,"demand_score":0.8724,"movement_score":0},{"rank":46,"hex_id":"883cf2c655fffff","tier":"A","effective_score":0.8881,"demand_score":0.8723,"movement_score":0},{"rank":47,"hex_id":"883cf2c657fffff","tier":"A","effective_score":0.8881,"demand_score":0.8723,"movement_score":0},{"rank":48,"hex_id":"883cf2d4a1fffff","tier":"A","effective_score":0.888,"demand_score":0.8722,"movement_score":0},{"rank":49,"hex_id":"883cf2c447fffff","tier":"A","effective_score":0.8875,"demand_score":0.8714,"movement_score":0},{"rank":50,"hex_id":"883cf2d591fffff","tier":"A","effective_score":0.8875,"demand_score":0.8724,"movement_score":0}],"hex_overlays":[{"hex_id":"883cf2c443fffff","rank":1,"tier":"A","effective_score":0.9444,"demand_score":0.9364,"movement_score":0,"boundary":[[22.527087268663397,88.40077531124659],[22.532058145542727,88.40105652040818],[22.534637907609913,88.39647206576201],[22.532246839878038,88.39160657519776],[22.52727605779936,88.39132553532006],[22.524696248640375,88.39590981672218]]},{"hex_id":"883cf2c647fffff","rank":2,"tier":"A","effective_score":0.9391,"demand_score":0.9305,"movement_score":0,"boundary":[[22.57256683260699,88.36550365047381],[22.577535651721906,88.3657842699259],[22.58011283693826,88.36119952739874],[22.577721250494196,88.35633433919193],[22.57275252651312,88.3560538890811],[22.570175293830715,88.36063845783528]]},{"hex_id":"883cf2c553fffff","rank":3,"tier":"A","effective_score":0.9372,"demand_score":0.9283,"movement_score":0,"boundary":[[22.482530650285206,88.38879661419087],[22.487503105347514,88.38907756652047],[22.49008380395587,88.38449393701329],[22.487692094509622,88.37962952852985],[22.48271973446831,88.37934874543548],[22.48013898884074,88.38393220158879]]},{"hex_id":"883cf2c64bfffff","rank":4,"tier":"A","effective_score":0.9343,"demand_score":0.925,"movement_score":0,"boundary":[[22.587472729619087,88.36634553798348],[22.592440988272244,88.36662618658993],[22.595017750571788,88.3620412046082],[22.592626301716532,88.35717574779854],[22.587658138160446,88.35689526855016],[22.58508132835102,88.36148007675284]]},{"hex_id":"883cf2c729fffff","rank":5,"tier":"A","effective_score":0.9331,"demand_score":0.9235,"movement_score":0,"boundary":[[22.498571869874354,88.33295501659596],[22.503543196288287,88.33323498256618],[22.506121511023178,88.32865176235552],[22.50372854675979,88.32378875029936],[22.49875731599554,88.32350895359116],[22.496178953833518,88.32809199967662]]},{"hex_id":"883cf2c70dfffff","rank":6,"tier":"A","effective_score":0.9323,"demand_score":0.9227,"movement_score":0,"boundary":[[22.51348529180386,88.33379494358739],[22.51845606077597,88.3340749386394],[22.521033953329983,88.32949147905674],[22.518641124371833,88.32462819855287],[22.5136704510127,88.32434837277972],[22.511092510987247,88.32893165823106]]},{"hex_id":"883cf2c711fffff","rank":7,"tier":"A","effective_score":0.9306,"demand_score":0.9207,"movement_score":0,"boundary":[[22.52028941622337,88.36728186915718],[22.525260239964762,88.36756247124438],[22.527839067210305,88.36297851261723],[22.525447117984456,88.35811412559033],[22.520476389449918,88.35783369278467],[22.51789751492285,88.36241747772384]]},{"hex_id":"883cf28927fffff","rank":8,"tier":"A","effective_score":0.9299,"demand_score":0.9201,"movement_score":0,"boundary":[[22.586537272839294,88.41360265488834],[22.591506005317594,88.41388415025928],[22.594084407398512,88.40929863117881],[22.591694124197094,88.40443178986685],[22.586725486262388,88.40415046384524],[22.58414703697397,88.40873580978571]]},{"hex_id":"883cf2c761fffff","rank":9,"tier":"A","effective_score":0.9283,"demand_score":0.9181,"movement_score":0,"boundary":[[22.506306534264834,88.31920563903998],[22.511277438542177,88.3194853656443],[22.513855051250598,88.31490218926089],[22.511461807210367,88.31003946059201],[22.50649099873051,88.30975990326046],[22.503913338481883,88.31434290532452]]},{"hex_id":"883cf2c641fffff","rank":10,"tier":"A","effective_score":0.9275,"demand_score":0.9173,"movement_score":0,"boundary":[[22.58011283693826,88.36119952739874],[22.58508132835102,88.36148007675284],[22.587658138160446,88.35689526855016],[22.58526650406384,88.35203008483268],[22.580298107821868,88.3517497048291],[22.577721250494196,88.35633433919193]]},{"hex_id":"883cf2c445fffff","rank":11,"tier":"A","effective_score":0.926,"demand_score":0.9154,"movement_score":0,"boundary":[[22.519913791527117,88.38617937665563],[22.524884805349767,88.3864603173008],[22.527464287231187,88.38187614324593],[22.5250728024389,88.37701120197802],[22.520101883601455,88.37673043061098],[22.517522354559567,88.38131443123315]]},{"hex_id":"883cf2c715fffff","rank":12,"tier":"A","effective_score":0.9255,"demand_score":0.9148,"movement_score":0,"boundary":[[22.51292645977655,88.36213697484499],[22.51789751492285,88.36241747772384],[22.520476389449918,88.35783369278467],[22.518084256108885,88.35296957871489],[22.513113296243187,88.35268924511],[22.51053437442642,88.35727285630041]]},{"hex_id":"883cf2c703fffff","rank":13,"tier":"A","effective_score":0.9252,"demand_score":0.9145,"movement_score":0,"boundary":[[22.513113296243187,88.35268924511],[22.518084256108885,88.35296957871489],[22.520662803338322,88.34838590198368],[22.518270438040805,88.34352206552339],[22.51329957356651,88.34324190119415],[22.510720978986807,88.347825404049]]},{"hex_id":"883cf2c45dfffff","rank":14,"tier":"A","effective_score":0.9245,"demand_score":0.9137,"movement_score":0,"boundary":[[22.53444898071382,88.4059222873573],[22.539419625583868,88.406203595768],[22.541999340567386,88.40161896793872],[22.539608457752994,88.3967532048813],[22.534637907609913,88.39647206576201],[22.532058145542727,88.40105652040818]]},{"hex_id":"883cf2c753fffff","rank":15,"tier":"A","effective_score":0.9219,"demand_score":0.9107,"movement_score":0,"boundary":[[22.535388016775375,88.35867502033113],[22.540358186902335,88.35895548226726],[22.542936264623954,88.35437139234105],[22.54054421959337,88.3495070142998],[22.535574144747407,88.3492267216637],[22.532996019639516,88.35381063776826]]},{"hex_id":"883cf2c767fffff","rank":16,"tier":"A","effective_score":0.9192,"demand_score":0.9076,"movement_score":0,"boundary":[[22.49875731599554,88.32350895359116],[22.50372854675979,88.32378875029936],[22.506306534264834,88.31920563903998],[22.503913338481883,88.31434290532452],[22.498942203478105,88.31406327787991],[22.49636416848532,88.31864621488667]]},{"hex_id":"883cf2c643fffff","rank":17,"tier":"A","effective_score":0.9169,"demand_score":0.9052,"movement_score":0,"boundary":[[22.579927005387578,88.37064973551985],[22.584895591860477,88.37093045422279],[22.587472729619087,88.36634553798348],[22.58508132835102,88.36148007675284],[22.58011283693826,88.36119952739874],[22.577535651721906,88.3657842699259]]},{"hex_id":"883cf2c441fffff","rank":18,"tier":"A","effective_score":0.916,"demand_score":0.904,"movement_score":0,"boundary":[[22.52727605779936,88.39132553532006],[22.532246839878038,88.39160657519776],[22.53482627460714,88.38702222777108],[22.532434974398363,88.38215701383797],[22.527464287231187,88.38187614324593],[22.524884805349767,88.3864603173008]]},{"hex_id":"883cf2c0dbfffff","rank":19,"tier":"A","effective_score":0.9157,"demand_score":0.9037,"movement_score":0,"boundary":[[22.491392707112762,88.31836651733674],[22.49636416848532,88.31864621488667],[22.498942203478105,88.31406327787991],[22.496548824582717,88.30920081763587],[22.491577459044375,88.30892128934187],[22.48899937655572,88.31350405203544]]},{"hex_id":"883cf2c765fffff","rank":20,"tier":"A","effective_score":0.9151,"demand_score":0.9029,"movement_score":0,"boundary":[[22.498942203478105,88.31406327787991],[22.503913338481883,88.31434290532452],[22.50649099873051,88.30975990326046],[22.504097571512215,88.30489744813127],[22.499126532379698,88.30461798995178],[22.496548824582717,88.30920081763587]]},{"hex_id":"883cf2c76dfffff","rank":21,"tier":"A","effective_score":0.9141,"demand_score":0.9018,"movement_score":0,"boundary":[[22.50649099873051,88.30975990326046],[22.511461807210367,88.31003946059201],[22.514039092575224,88.30545639352057],[22.511645617049545,88.30059394356378],[22.506674904477904,88.30031455550653],[22.504097571512215,88.30489744813127]]},{"hex_id":"883cf2c763fffff","rank":22,"tier":"A","effective_score":0.9125,"demand_score":0.9,"movement_score":0,"boundary":[[22.506121511023178,88.32865176235552],[22.511092510987247,88.32893165823106],[22.5136704510127,88.32434837277972],[22.511277438542177,88.3194853656443],[22.506306534264834,88.31920563903998],[22.50372854675979,88.32378875029936]]},{"hex_id":"883cf2c69dfffff","rank":23,"tier":"A","effective_score":0.9111,"demand_score":0.8989,"movement_score":0,"boundary":[[22.570679054987558,88.46002237538526],[22.575648819349677,88.46030468815229],[22.578229281977645,88.4557188774342],[22.57584002709335,88.4508509264425],[22.570870356757307,88.45056878299857],[22.568289847267923,88.45515442122263]]},{"hex_id":"883cf28905fffff","rank":24,"tier":"A","effective_score":0.9089,"demand_score":0.8961,"movement_score":0,"boundary":[[22.60898906009691,88.4101429363541],[22.613956903288116,88.410424390904],[22.616534507601543,88.4058385661077],[22.614144316015587,88.4009714599738],[22.609176567368372,88.4006901747994],[22.606598915751572,88.40527582638283]]},{"hex_id":"883cf2c465fffff","rank":25,"tier":"A","effective_score":0.9037,"demand_score":0.8899,"movement_score":0,"boundary":[[22.497636257680412,88.38019112387904],[22.50260806068023,88.38047193613488],[22.505188011163362,88.37588817483021],[22.502796205759388,88.37102377475668],[22.497824497855014,88.37074313175462],[22.49524450024765,88.37532671957177]]},{"hex_id":"883cf2c70bfffff","rank":26,"tier":"A","effective_score":0.9034,"demand_score":0.8896,"movement_score":0,"boundary":[[22.520662803338322,88.34838590198368],[22.525633436555175,88.34866616550612],[22.52821160905757,88.34408242328396],[22.525819195734268,88.33921859148197],[22.52084865794587,88.33893849724436],[22.518270438040805,88.34352206552339]]},{"hex_id":"883cf2c609fffff","rank":27,"tier":"A","effective_score":0.9033,"demand_score":0.8897,"movement_score":0,"boundary":[[22.572380578171114,88.37495379717521],[22.577349492309178,88.37523458596688],[22.579927005387578,88.37064973551985],[22.577535651721906,88.3657842699259],[22.57256683260699,88.36550365047381],[22.569989272123042,88.37008832727552]]},{"hex_id":"883cf2c409fffff","rank":28,"tier":"A","effective_score":0.9019,"demand_score":0.8878,"movement_score":0,"boundary":[[22.519535928793413,88.40507842055537],[22.524507132253866,88.4053596997515],[22.527087268663397,88.40077531124659],[22.524696248640375,88.39590981672218],[22.519725139943382,88.39562870680064],[22.517144956494416,88.40021292212836]]},{"hex_id":"883cf2c65dfffff","rank":29,"tier":"A","effective_score":0.9004,"demand_score":0.8864,"movement_score":0,"boundary":[[22.587286760215946,88.37579619272041],[22.592255113855522,88.37607701068328],[22.594832204164746,88.37149192079265],[22.592440988272244,88.36662618658993],[22.587472729619087,88.36634553798348],[22.584895591860477,88.37093045422279]]},{"hex_id":"883cf2c701fffff","rank":30,"tier":"A","effective_score":0.9003,"demand_score":0.8861,"movement_score":0,"boundary":[[22.51329957356651,88.34324190119415],[22.518270438040805,88.34352206552339],[22.52084865794587,88.33893849724436],[22.51845606077597,88.3340749386394],[22.51348529180386,88.33379494358739],[22.510907024487963,88.3383783378626]]},{"hex_id":"883cf28917fffff","rank":31,"tier":"A","effective_score":0.8977,"demand_score":0.8839,"movement_score":0,"boundary":[[22.615780551123734,88.44365369006115],[22.620748443316486,88.44393575206009],[22.623326984768244,88.43934943485631],[22.620937681129405,88.43448122842075],[22.61596988307485,88.43419933579918],[22.613391294509363,88.43878548023523]]},{"hex_id":"883cf2c613fffff","rank":32,"tier":"A","effective_score":0.8972,"demand_score":0.8827,"movement_score":0,"boundary":[[22.57162995398513,88.41275822725345],[22.576599247108504,88.41303969338593],[22.57917807136761,88.4084544137048],[22.576787649655387,88.40358784102469],[22.57181845111219,88.40330654422475],[22.5692395796895,88.4078916507718]]},{"hex_id":"883cf2c0d3fffff","rank":33,"tier":"A","effective_score":0.8956,"demand_score":0.8807,"movement_score":0,"boundary":[[22.4838425099293,88.32266962158873],[22.488814297515486,88.32294938923636],[22.491392707112762,88.31836651733674],[22.48899937655572,88.31350405203544],[22.484027684766726,88.31322445363458],[22.4814492277261,88.31780715128775]]},{"hex_id":"883cf2c717fffff","rank":34,"tier":"A","effective_score":0.8953,"demand_score":0.8803,"movement_score":0,"boundary":[[22.512739064109397,88.37158508990889],[22.517710214425453,88.37186576206004],[22.52028941622337,88.36728186915718],[22.51789751492285,88.36241747772384],[22.51292645977655,88.36213697484499],[22.510347210749504,88.36672069412667]]},{"hex_id":"883cf2c73bfffff","rank":35,"tier":"A","effective_score":0.8952,"demand_score":0.8801,"movement_score":0,"boundary":[[22.505375829146566,88.36644012118235],[22.510347210749504,88.36672069412667],[22.51292645977655,88.36213697484499],[22.51053437442642,88.35727285630041],[22.50556308806695,88.3569924526208],[22.50298379180264,88.36157599822053]]},{"hex_id":"883cf2c705fffff","rank":36,"tier":"A","effective_score":0.8941,"demand_score":0.8789,"movement_score":0,"boundary":[[22.50593592894796,88.3380982727174],[22.510907024487963,88.3383783378626],[22.51348529180386,88.33379494358739],[22.511092510987247,88.32893165823106],[22.506121511023178,88.32865176235552],[22.503543196288287,88.33323498256618]]},{"hex_id":"883cf2c551fffff","rank":37,"tier":"A","effective_score":0.8921,"demand_score":0.8767,"movement_score":0,"boundary":[[22.48271973446831,88.37934874543548],[22.487692094509622,88.37962952852985],[22.49027246619713,88.3750460065197],[22.487880524911617,88.37018187489613],[22.48290826000227,88.36990126103873],[22.48032784123497,88.37448460956739]]},{"hex_id":"883cf2c60dfffff","rank":38,"tier":"A","effective_score":0.891,"demand_score":0.8757,"movement_score":0,"boundary":[[22.56502012546054,88.36980763773317],[22.569989272123042,88.37008832727552],[22.57256683260699,88.36550365047381],[22.570175293830715,88.36063845783528],[22.56520624226508,88.36035793762491],[22.562628634367314,88.36494244072054]]},{"hex_id":"883cf28901fffff","rank":39,"tier":"A","effective_score":0.8903,"demand_score":0.8748,"movement_score":0,"boundary":[[22.6163468612569,88.41529177333089],[22.621314470702885,88.41557332719206],[22.623892027721325,88.41098732924392],[22.621502022577218,88.40611995058589],[22.616534507601543,88.4058385661077],[22.613956903288116,88.410424390904]]},{"hex_id":"883cf2c637fffff","rank":40,"tier":"A","effective_score":0.8899,"demand_score":0.8741,"movement_score":0,"boundary":[[22.541999340567386,88.40161896793872],[22.546969658583322,88.40190020630864],[22.549548999032275,88.39731551232104],[22.547158068589745,88.39244975321294],[22.542187845337928,88.39216868414371],[22.539608457752994,88.3967532048813]]},{"hex_id":"883cf2d595fffff","rank":41,"tier":"A","effective_score":0.8897,"demand_score":0.8749,"movement_score":0,"boundary":[[22.56576123089879,88.33201115260054],[22.570729996509712,88.33229116480493],[22.573306245628142,88.32770692165967],[22.570913776780102,88.322842840526],[22.56594510670873,88.32256299766016],[22.563368809934328,88.32714706658892]]},{"hex_id":"883cf28963fffff","rank":42,"tier":"A","effective_score":0.8895,"demand_score":0.874,"movement_score":0,"boundary":[[22.609176567368372,88.4006901747994],[22.614144316015587,88.4009714599738],[22.61672159219129,88.39638574221368],[22.614331167072052,88.39151891261935],[22.609363513079497,88.3912377968222],[22.60678618953997,88.39582334124155]]},{"hex_id":"883cf2c467fffff","rank":43,"tier":"A","effective_score":0.8887,"demand_score":0.8728,"movement_score":0,"boundary":[[22.49744745852388,88.38963950035692],[22.502419356508234,88.38992048186478],[22.504999634060322,88.38533661307412],[22.50260806068023,88.38047193613488],[22.497636257680412,88.38019112387904],[22.495055933064627,88.38477481930987]]},{"hex_id":"883cf2d4b7fffff","rank":44,"tier":"A","effective_score":0.8886,"demand_score":0.8729,"movement_score":0,"boundary":[[22.594832204164746,88.37149192079265],[22.59980022986709,88.37177266866058],[22.602376944665092,88.36718751296065],[22.59998568125076,88.36232178311047],[22.595017750571788,88.3620412046082],[22.592440988272244,88.36662618658993]]},{"hex_id":"883cf28907fffff","rank":45,"tier":"A","effective_score":0.8882,"demand_score":0.8724,"movement_score":0,"boundary":[[22.608800991208042,88.41959608099506],[22.61376892883255,88.41987770491859],[22.6163468612569,88.41529177333089],[22.613956903288116,88.410424390904],[22.60898906009691,88.4101429363541],[22.606411080429623,88.41472869485688]]},{"hex_id":"883cf2c655fffff","rank":46,"tier":"A","effective_score":0.8881,"demand_score":0.8723,"movement_score":0,"boundary":[[22.579740613112428,88.3801003287018],[22.584709294534758,88.38038121675186],[22.587286760215946,88.37579619272041],[22.584895591860477,88.37093045422279],[22.579927005387578,88.37064973551985],[22.577349492309178,88.37523458596688]]},{"hex_id":"883cf2c657fffff","rank":47,"tier":"A","effective_score":0.8881,"demand_score":0.8723,"movement_score":0,"boundary":[[22.57955366005549,88.38955130645387],[22.58452243631656,88.38983236384932],[22.587100229893604,88.38524723227027],[22.584709294534758,88.38038121675186],[22.579740613112428,88.3801003287018],[22.57716277219866,88.38468528682421]]},{"hex_id":"883cf2d4a1fffff","rank":48,"tier":"A","effective_score":0.888,"demand_score":0.8722,"movement_score":0,"boundary":[[22.59538716044641,88.34314092936917],[22.60035490074678,88.34342116913507],[22.602930631175045,88.3388363382456],[22.60053866897447,88.33397144169086],[22.59557102402931,88.33369137129557],[22.592995245917987,88.33827602808387]]},{"hex_id":"883cf2c447fffff","rank":49,"tier":"A","effective_score":0.8875,"demand_score":0.8714,"movement_score":0,"boundary":[[22.519725139943382,88.39562870680064],[22.524696248640375,88.39590981672218],[22.52727605779936,88.39132553532006],[22.524884805349767,88.3864603173008],[22.519913791527117,88.38617937665563],[22.51733393526818,88.3907634847528]]},{"hex_id":"883cf2d591fffff","rank":50,"tier":"A","effective_score":0.8875,"demand_score":0.8724,"movement_score":0,"boundary":[[22.573122232966067,88.33715552418371],[22.578090766347458,88.33743563560706],[22.580666967818214,88.33285121830599],[22.578274683543718,88.32798686373684],[22.573306245628142,88.32770692165967],[22.570729996509712,88.33229116480493]]}],"intercept_plan":{"strategy":"Intercept plan \u2014 no dominant choke points detected. Entry nodes and origin anchors form the plan.","plan_items":[{"rank":1,"hex_id":"883cf2c541fffff","centroid":[22.478311,88.350727],"priority_type":"ENTRY_NODE","tier":"B","demand_score":0.8682,"priority_score":0.7814,"rationale":"Spline t=0.15 \u2014 entry node of corridor, demand 0.8682","allocate_pct":8.5,"budget_group":"REINFORCE","arterial_aligned":false,"activation_type":""},{"rank":2,"hex_id":"883cf2d483fffff","centroid":[22.62004,88.353993],"priority_type":"MID_POINT","tier":"B","demand_score":0.8454,"priority_score":0.7186,"rationale":"Spline t=0.45 \u2014 mid point of corridor, demand 0.8454","allocate_pct":7.2,"budget_group":"REINFORCE","arterial_aligned":false,"activation_type":""},{"rank":3,"hex_id":"883cf2d5b9fffff","centroid":[22.560976,88.322283],"priority_type":"MID_POINT","tier":"B","demand_score":0.8356,"priority_score":0.7103,"rationale":"Spline t=0.4 \u2014 mid point of corridor, demand 0.8356","allocate_pct":7.0,"budget_group":"MEMORY_BUILD","arterial_aligned":false,"activation_type":""},{"rank":4,"hex_id":"883cf2c443fffff","centroid":[22.529667,88.396191],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9364,"priority_score":0.6555,"rationale":"Top-1 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9364)","allocate_pct":6.0,"budget_group":"MEMORY_BUILD","arterial_aligned":true,"activation_type":"CORRIDOR"},{"rank":5,"hex_id":"883cf2c6e1fffff","centroid":[22.559111,88.41678],"priority_type":"MID_POINT","tier":"C","demand_score":0.7702,"priority_score":0.6547,"rationale":"Spline t=0.55 \u2014 mid point of corridor, demand 0.7702","allocate_pct":5.9,"budget_group":"INTENT_CAPTURE","arterial_aligned":false,"activation_type":""},{"rank":6,"hex_id":"883cf2c647fffff","centroid":[22.575144,88.360919],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9305,"priority_score":0.6513,"rationale":"Top-2 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9305)","allocate_pct":5.9,"budget_group":"REINFORCE","arterial_aligned":true,"activation_type":"CORRIDOR"},{"rank":7,"hex_id":"883cf2c553fffff","centroid":[22.485111,88.384213],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9283,"priority_score":0.6498,"rationale":"Top-3 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9283)","allocate_pct":5.9,"budget_group":"REINFORCE","arterial_aligned":true,"activation_type":"CORRIDOR"},{"rank":8,"hex_id":"883cf2c64bfffff","centroid":[22.59005,88.361761],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.925,"priority_score":0.6475,"rationale":"Top-4 global hex \u2014 CORRIDOR_ANCHORED (demand 0.925)","allocate_pct":5.8,"budget_group":"REINFORCE","arterial_aligned":true,"activation_type":"CORRIDOR"},{"rank":9,"hex_id":"883cf2c729fffff","centroid":[22.50115,88.328372],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9235,"priority_score":0.6464,"rationale":"Top-5 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9235)","allocate_pct":5.8,"budget_group":null,"arterial_aligned":false,"activation_type":"STANDALONE"},{"rank":10,"hex_id":"883cf2c70dfffff","centroid":[22.516063,88.329212],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9227,"priority_score":0.6459,"rationale":"Top-6 global hex \u2014 CORRIDOR_EXTENSION (demand 0.9227)","allocate_pct":5.8,"budget_group":null,"arterial_aligned":false,"activation_type":"STANDALONE"},{"rank":11,"hex_id":"883cf2c711fffff","centroid":[22.522868,88.362698],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9207,"priority_score":0.6445,"rationale":"Top-7 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9207)","allocate_pct":5.8,"budget_group":"INTENT_CAPTURE","arterial_aligned":true,"activation_type":"CORRIDOR"},{"rank":12,"hex_id":"883cf28927fffff","centroid":[22.589116,88.409017],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9201,"priority_score":0.6441,"rationale":"Top-8 global hex \u2014 CORRIDOR_ANCHORED (demand 0.9201)","allocate_pct":5.8,"budget_group":"INTENT_CAPTURE","arterial_aligned":true,"activation_type":"CORRIDOR"},{"rank":13,"hex_id":"883cf2c761fffff","centroid":[22.508884,88.314623],"priority_type":"DEMAND_OVERRIDE","tier":"A","demand_score":0.9181,"priority_score":0.6427,"rationale":"Top-9 global hex \u2014 CORRIDOR_EXTENSION (demand 0.9181)","allocate_pct":5.7,"budget_group":null,"arterial_aligned":false,"activation_type":"STANDALONE"},{"rank":14,"hex_id":"883cf2c425fffff","centroid":[22.484922,88.393661],"priority_type":"MID_POINT","tier":"C","demand_score":0.7316,"priority_score":0.6219,"rationale":"Spline t=0.5 \u2014 mid point of corridor, demand 0.7316","allocate_pct":5.4,"budget_group":"REINFORCE","arterial_aligned":false,"activation_type":""},{"rank":15,"hex_id":"883cf2c71dfffff","centroid":[22.523055,88.35325],"priority_type":"ORIGIN_ANCHOR","tier":"B","demand_score":0.8287,"priority_score":0.5801,"rationale":"Residential Dense, Tier B, demand 0.8287","allocate_pct":4.7,"budget_group":null,"arterial_aligned":false,"activation_type":""},{"rank":16,"hex_id":"883cf28923fffff","centroid":[22.596475,88.414166],"priority_type":"ORIGIN_ANCHOR","tier":"B","demand_score":0.8208,"priority_score":0.5746,"rationale":"Education Residential, Tier B, demand 0.8208","allocate_pct":4.6,"budget_group":"INTENT_CAPTURE","arterial_aligned":false,"activation_type":""},{"rank":17,"hex_id":"883cf2c461fffff","centroid":[22.50758,88.380753],"priority_type":"ORIGIN_ANCHOR","tier":"B","demand_score":0.8088,"priority_score":0.5662,"rationale":"Residential Dense, Tier B, demand 0.8088","allocate_pct":4.4,"budget_group":"REINFORCE","arterial_aligned":false,"activation_type":""}]}};;;;
+        console.log('Map data embedded:', mapData);
+    </script>
+
+    <script>
+        // Map will be initialized here
+        let map;
+
+        // Initialize map after DOM loads
+        window.addEventListener('load', initMap);
+
+        function initMap() {
+            try {
+                console.log('Initializing Leaflet map...');
+
+                const loadingOverlay = document.getElementById('loadingOverlay');
+                if (!loadingOverlay) {
+                    console.error('Error: loadingOverlay element not found in DOM');
+                    return;
+                }
+
+                // Validate data loaded
+                if (!mapData || !mapData.map_for_deck) {
+                    loadingOverlay.textContent = 'Error: Map data not loaded. Please refresh the page.';
+                    return;
+                }
+
+                // Create map
+                map = L.map('map', {
+                    center: [22.5726, 88.3639],
+                    zoom: 12,
+                    zoomControl: true,
+                    attributionControl: true
+                });
+
+                // Esri World Imagery — satellite basemap, no Referer requirement
+                const tileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '&copy; Esri, Maxar, Earthstar Geographics',
+                    maxZoom: 19,
+                    crossOrigin: true
+                }).addTo(map);
+
+                // Esri label overlay on top of satellite
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    crossOrigin: true
+                }).addTo(map);
+
+                // Add error handling for tiles
+                tileLayer.on('error', () => {
+                    console.warn('Tile layer failed to load. Map data layers are still visible.');
+                });
+
+                // Dark background fallback for satellite tiles
+                map.getContainer().style.backgroundColor = '#1a1a2e';
+
+                console.log('Map initialized successfully');
+
+                // Initialize layers (Leaflet is synchronous, map is ready immediately)
+                try {
+                    initLayerGroups();
+                    setupLayerTogles();
+                    if (loadingOverlay) {
+                        loadingOverlay.classList.add('hidden');
+                    }
+                } catch (err) {
+                    console.error('Error initializing layers:', err);
+                    if (loadingOverlay) {
+                        loadingOverlay.textContent = 'Error loading map layers. Check console.';
+                    }
+                }
+
+            } catch (err) {
+                console.error('Error initializing map:', err);
+                const loadingOverlay = document.getElementById('loadingOverlay');
+                if (loadingOverlay) {
+                    loadingOverlay.textContent = 'Error initializing map. Check console.';
+                }
+            }
+        }
+
+        function closeDetailPanel() {
+            document.getElementById('detailPanel').classList.remove('open');
+        }
+
+        function toggleInfoPanel() {
+            document.getElementById('infoPanel').classList.toggle('collapsed');
+        }
+
+        function showDetailPanel(type, data) {
+            const panel = document.getElementById('detailPanel');
+            const title = document.getElementById('detailTitle');
+            const content = document.getElementById('detailContent');
+
+            title.textContent = type;
+
+            let html = '';
+            Object.entries(data).forEach(([key, value]) => {
+                html += `
+                    <div class="detail-row">
+                        <span class="detail-row-label">${key}</span>
+                        <span class="detail-row-value">${value}</span>
+                    </div>
+                `;
+            });
+
+            content.innerHTML = html;
+            panel.classList.add('open');
+        }
+
+        // Layer groups storage
+        const layers = {
+            origins: L.featureGroup(),
+            corridors: L.featureGroup(),
+            clusters: L.featureGroup(),
+            intercepts: L.featureGroup(),
+            hexes: L.featureGroup(),
+            required: L.featureGroup()
+        };
+
+        function initLayerGroups() {
+            console.log('Initializing layer groups...');
+
+            // Add all layers to map
+            Object.values(layers).forEach(layer => {
+                map.addLayer(layer);
+            });
+
+            // Render each layer type (stubs for now)
+            renderOrigins();
+            renderCorridors();
+            renderClusters();
+            renderIntercepts();
+            renderTopHexes();
+            renderRequiredLocation();
+
+            console.log('All layers rendered');
+        }
+
+        function setupLayerTogles() {
+            document.getElementById('toggle-origins').addEventListener('change', (e) => {
+                e.target.checked ? map.addLayer(layers.origins) : map.removeLayer(layers.origins);
+            });
+
+            document.getElementById('toggle-corridors').addEventListener('change', (e) => {
+                e.target.checked ? map.addLayer(layers.corridors) : map.removeLayer(layers.corridors);
+            });
+
+            document.getElementById('toggle-clusters').addEventListener('change', (e) => {
+                e.target.checked ? map.addLayer(layers.clusters) : map.removeLayer(layers.clusters);
+            });
+
+            document.getElementById('toggle-intercepts').addEventListener('change', (e) => {
+                e.target.checked ? map.addLayer(layers.intercepts) : map.removeLayer(layers.intercepts);
+            });
+
+            document.getElementById('toggle-hexes').addEventListener('change', (e) => {
+                e.target.checked ? map.addLayer(layers.hexes) : map.removeLayer(layers.hexes);
+            });
+
+            console.log('Layer toggles set up');
+        }
+
+        function getCorridorColor(score) {
+            if (score >= 0.94) return '#FF4B4B';    // Deep red (top corridors)
+            if (score >= 0.91) return '#FF8C42';    // Orange (strong corridors)
+            if (score >= 0.88) return '#FFC857';    // Amber (good corridors)
+            return '#B8D4E3';                        // Steel blue (minor/inactive)
+        }
+
+        function getInterceptColor(priorityType) {
+            const colors = {
+                'ENTRY_NODE': '#9b59b6',
+                'MID_POINT': '#e67e22',
+                'ORIGIN_ANCHOR': '#3498db',
+                'DEMAND_OVERRIDE': '#e74c3c',
+                'CHOKE_POINT': '#f39c12',
+                'EXIT_POINT': '#2ecc71',
+            };
+            return colors[priorityType] || '#888';
+        }
+
+        // Placeholder render functions (will be implemented in later tasks)
+        function renderOrigins() {
+            const origins = mapData.map_for_deck?.journey?.origin_clusters || [];
+            console.log(`Rendering ${origins.length} origin clusters...`);
+
+            origins.forEach((origin, idx) => {
+                const { centroid, hex_count, persona, density } = origin;
+
+                if (!centroid || centroid.length < 2) return;
+
+                // Radius in meters based on hex_count, scales with zoom
+                const radius = (8 + (hex_count * 2)) * 100;
+
+                const circle = L.circle(centroid, {
+                    radius: radius,
+                    fillColor: '#4169E1',
+                    color: '#6b8cff',
+                    weight: 2,
+                    opacity: 0.5,
+                    fillOpacity: 0.3,
+                    className: 'glow-origin'
+                });
+
+                // Bind popup on click
+                circle.bindPopup(`
+                    <strong>${persona}</strong><br>
+                    Hexes: ${hex_count}<br>
+                    Density: ${density}
+                `);
+
+                // Show detail panel on click
+                circle.on('click', () => {
+                    showDetailPanel('Origin', {
+                        'Persona': persona,
+                        'Centroid': `${centroid[0].toFixed(4)}, ${centroid[1].toFixed(4)}`,
+                        'Hex Count': hex_count,
+                        'Density': density
+                    });
+                });
+
+                circle.addTo(layers.origins);
+            });
+
+            console.log(`Rendered ${origins.length} origins`);
+        }
+        const corridorNames = {
+            'corridor_0': 'EM Bypass Spine',
+            'corridor_1': 'Diamond Harbour Core',
+            'corridor_2': 'North-East Arterial',
+            'corridor_3': 'Salt Lake Connector',
+            'corridor_4': 'Central Hub Connect',
+            'corridor_5': 'Eastern Cross',
+            'corridor_6': 'Park Circus Link',
+            'corridor_7': 'Central Lateral',
+        };
+
+        function renderCorridors() {
+            const corridors = mapData.map_for_deck?.corridors || [];
+            console.log(`Rendering ${corridors.length} corridors...`);
+
+            corridors.forEach((corridor, idx) => {
+                const {
+                    origin_centroid,
+                    destination_centroid,
+                    spline_path,
+                    corridor_score,
+                    intensity_pct,
+                    flow_id,
+                    assigned_group
+                } = corridor;
+                const corridorName = corridorNames[flow_id] || `Corridor ${idx + 1}`;
+
+                if (!origin_centroid || !destination_centroid) return;
+
+                // Validate coordinates are numbers (not NaN)
+                if (!Array.isArray(origin_centroid) || !Number.isFinite(origin_centroid[0]) || !Number.isFinite(origin_centroid[1])) return;
+                if (!Array.isArray(destination_centroid) || !Number.isFinite(destination_centroid[0]) || !Number.isFinite(destination_centroid[1])) return;
+
+                // Use spline_path if available and valid, otherwise straight line
+                let pathCoords = [origin_centroid, destination_centroid];
+                if (spline_path?.length > 0 && Array.isArray(spline_path)) {
+                    // Filter out any invalid coordinates
+                    const validSpline = spline_path.filter(coord =>
+                        Array.isArray(coord) && Number.isFinite(coord[0]) && Number.isFinite(coord[1])
+                    );
+                    if (validSpline.length > 0) {
+                        pathCoords = validSpline;
+                    }
+                }
+
+                // Width based on intensity_pct (79-99% → 4-7px) — thickened for visibility
+                const baseWeight = 4 + ((intensity_pct - 79) / 20) * 3;
+                const color = getCorridorColor(corridor_score);
+                const isActive = assigned_group !== null && assigned_group !== undefined;
+                const dashArray = isActive ? null : '6,8';
+                const opacity = isActive ? 0.9 : 0.4;
+
+                // Pick glow class based on score
+                let glowClass = 'glow-corridor';
+                if (corridor_score < 0.85) glowClass = 'glow-corridor-low';
+                else if (corridor_score < 0.92) glowClass = 'glow-corridor-med';
+                if (!isActive) glowClass = 'glow-corridor-inactive';
+
+                const polyline = L.polyline(pathCoords, {
+                    color: color,
+                    weight: baseWeight,
+                    opacity: opacity,
+                    dashArray: dashArray,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                    className: glowClass
+                });
+
+                // Add arrow at destination
+                const destination = pathCoords[pathCoords.length - 1];
+                const origin = pathCoords[pathCoords.length - 2];
+                const angle = Math.atan2(destination[1] - origin[1], destination[0] - origin[0]) * 180 / Math.PI;
+
+                const arrowIcon = L.divIcon({
+                    html: `<div style="transform: rotate(${angle}deg); font-size: 20px;">➤</div>`,
+                    iconSize: [20, 20],
+                    className: 'arrow-icon'
+                });
+
+                L.marker(destination, { icon: arrowIcon }).addTo(layers.corridors);
+
+                // Bind tooltip
+                const statusLabel = isActive ? 'Active' : 'Inactive';
+                polyline.bindPopup(`
+                    <strong>${corridorName}</strong> [${statusLabel}]<br>
+                    Score: ${corridor_score.toFixed(3)}<br>
+                    Intensity: ${intensity_pct}%<br>
+                    Group: ${assigned_group || 'None'}
+                `);
+
+                // Show detail panel on click
+                polyline.on('click', () => {
+                    showDetailPanel(corridorName, {
+                        'Flow ID': flow_id,
+                        'Score': corridor_score.toFixed(4),
+                        'Intensity': `${intensity_pct}%`,
+                        'Assigned Group': assigned_group,
+                        'Origin': `${origin_centroid[0].toFixed(4)}, ${origin_centroid[1].toFixed(4)}`,
+                        'Destination': `${destination_centroid[0].toFixed(4)}, ${destination_centroid[1].toFixed(4)}`
+                    });
+                });
+
+                polyline.addTo(layers.corridors);
+            });
+
+            console.log(`Rendered ${corridors.length} corridors`);
+        }
+        function renderClusters() {
+            const clusters = mapData.map_for_deck?.clusters || [];
+            // Build hex_id -> centroid lookup from top 50 hexes for fallback centroids
+            const hexCentroids = {};
+            (mapData.hex_overlays || []).forEach(h => {
+                if (h.boundary && h.boundary.length >= 3) {
+                    const lats = h.boundary.map(c => c[0]);
+                    const lons = h.boundary.map(c => c[1]);
+                    hexCentroids[h.hex_id] = [
+                        lats.reduce((a,b) => a+b, 0) / lats.length,
+                        lons.reduce((a,b) => a+b, 0) / lons.length,
+                    ];
+                }
+            });
+            console.log(`Rendering ${clusters.length} clusters (hex centroid lookup: ${Object.keys(hexCentroids).length} hexes)...`);
+
+            clusters.forEach((cluster) => {
+                let { cluster_id, centroid, hex_count, density } = cluster;
+
+                // If centroid missing, compute from hex IDs
+                if (!centroid || centroid.length < 2) {
+                    const pts = (cluster.hex_ids || [])
+                        .map(hid => hexCentroids[hid])
+                        .filter(c => c);
+                    if (pts.length === 0) return;  // No data at all, skip
+                    centroid = [
+                        pts.reduce((s, c) => s + c[0], 0) / pts.length,
+                        pts.reduce((s, c) => s + c[1], 0) / pts.length,
+                    ];
+                }
+
+                // Radius in meters, scales with zoom
+                const radius = (12 + ((hex_count || cluster.hex_ids?.length || 5) / 12) * 8) * 100;
+
+                const circle = L.circle(centroid, {
+                    radius: radius,
+                    fillColor: '#2ecc71',
+                    color: '#5dde9e',
+                    weight: 2,
+                    opacity: 0.5,
+                    fillOpacity: 0.3,
+                    className: 'glow-cluster'
+                });
+
+                circle.bindPopup(`
+                    <strong>${cluster_id}</strong><br>
+                    Hexes: ${hex_count}<br>
+                    Density: ${density}
+                `);
+
+                circle.on('click', () => {
+                    showDetailPanel('Cluster', {
+                        'Cluster ID': cluster_id,
+                        'Centroid': `${centroid[0].toFixed(4)}, ${centroid[1].toFixed(4)}`,
+                        'Hex Count': hex_count,
+                        'Density': density,
+                        'Sample Hexes': (cluster.hex_ids || []).slice(0, 3).join(', ')
+                    });
+                });
+
+                circle.addTo(layers.clusters);
+            });
+
+            console.log(`Rendered ${clusters.length} clusters`);
+        }
+        function renderIntercepts() {
+            const intercepts = mapData.intercept_plan?.plan_items || [];
+            console.log(`Rendering ${intercepts.length} intercepts...`);
+
+            intercepts.forEach((intercept) => {
+                const {
+                    rank,
+                    hex_id,
+                    centroid,
+                    priority_type,
+                    demand_score,
+                    priority_score,
+                    rationale,
+                    budget_group,
+                    activation_type,
+                    allocate_pct
+                } = intercept;
+
+                if (!centroid || centroid.length < 2) return;
+
+                const color = getInterceptColor(priority_type);
+                const size = priority_type === 'DEMAND_OVERRIDE' ? 24 : 20;
+
+                // Marker label with rank number
+                const label = L.divIcon({
+                    html: `<div style="width: ${size}px; height: ${size}px; background: ${color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 11px; border: ${priority_type === 'DEMAND_OVERRIDE' ? '2px solid gold' : 'none'};">${rank}</div>`,
+                    iconSize: [size, size],
+                    className: 'intercept-label'
+                });
+
+                const marker = L.marker(centroid, { icon: label });
+
+                // Build popup with budget info
+                const bgLine = budget_group ? `<br>Group: ${budget_group}` : '';
+                const atLine = activation_type ? ` (${activation_type})` : '';
+                marker.bindPopup(`
+                    <strong>#${rank} ${priority_type}${atLine}</strong><br>
+                    Demand: ${demand_score.toFixed(4)}${bgLine}<br>
+                    Alloc: ${allocate_pct}%
+                `);
+
+                marker.on('click', () => {
+                    const details = {
+                        'Priority Type': priority_type,
+                        'Demand Score': demand_score.toFixed(4),
+                        'Priority Score': priority_score.toFixed(4),
+                        'Allocate %': allocate_pct + '%',
+                        'Hex ID': hex_id,
+                    };
+                    if (budget_group) details['Budget Group'] = budget_group;
+                    if (activation_type) details['Activation'] = activation_type;
+                    details['Rationale'] = rationale ? rationale.substring(0, 80) + '...' : '';
+                    showDetailPanel(`Intercept #${rank}`, details);
+                });
+
+                marker.addTo(layers.intercepts);
+            });
+
+            console.log(`Rendered ${intercepts.length} intercepts`);
+        }
+        function getHexColor(demand_score, rank) {
+            return { fill: '#8B1A1A', border: '#5C0000', weight: 1.5 };
+        }
+
+        function renderTopHexes() {
+            const hexOverlays = mapData.hex_overlays || [];
+            console.log(`Rendering ${hexOverlays.length} top hexes as H3 polygons...`);
+
+            hexOverlays.forEach((hex) => {
+                const { rank, hex_id, tier, effective_score, demand_score, movement_score } = hex;
+                const style = getHexColor(demand_score, rank);
+
+                if (hex.boundary && hex.boundary.length >= 3) {
+                    // Render actual H3 hex polygon
+                    const polygon = L.polygon(hex.boundary, {
+                        color: style.border,
+                        weight: style.weight,
+                        opacity: 0.9,
+                        fillColor: style.fill,
+                        fillOpacity: 0.6,
+                    });
+
+                    polygon.bindPopup(`
+                        <strong>Rank #${rank}</strong> &middot; ${tier}<br>
+                        Demand: ${demand_score.toFixed(4)}<br>
+                        Effective: ${effective_score.toFixed(4)}
+                    `);
+
+                    polygon.on('click', () => {
+                        showDetailPanel(`Hex #${rank}`, {
+                            'Rank': rank,
+                            'Tier': tier,
+                            'Hex ID': hex_id,
+                            'Effective Score': effective_score.toFixed(4),
+                            'Demand Score': demand_score.toFixed(4),
+                            'Movement Score': movement_score.toFixed(4)
+                        });
+                    });
+
+                    polygon.addTo(layers.hexes);
+                } else {
+                    // Fallback to circle at centroid
+                    const centroid = hex.centroid || [22.55, 88.36];
+                    L.circle(centroid, {
+                        radius: 600,
+                        color: style.border,
+                        weight: style.weight,
+                        opacity: 0.8,
+                        fillColor: style.fill,
+                        fillOpacity: 1
+                    }).addTo(layers.hexes);
+                }
+            });
+
+            console.log(`Rendered ${hexOverlays.length} hex overlays`);
+        }
+        function renderRequiredLocation() {
+            const locations = mapData.map_for_deck?.journey?.destination_areas || [];
+            console.log(`Rendering ${locations.length} required locations...`);
+
+            locations.forEach((location) => {
+                const { locality_key, hex_id, status } = location;
+
+                // For Nicco Park, use known coordinates from the data
+                // If centroid is in the response, use that; otherwise use Nicco Park coordinates
+                let centroid = [22.578, 88.449];  // NICCO_PARK_AREA
+
+                const icon = L.divIcon({
+                    html: `<div style="font-size: 32px; filter: drop-shadow(0 0 2px rgba(0,0,0,0.3));">⭐</div>`,
+                    iconSize: [32, 32],
+                    className: 'required-location'
+                });
+
+                const marker = L.marker(centroid, { icon: icon });
+
+                const badge = status === 'FULFILLED' ? '✓' : '✗';
+                marker.bindPopup(`
+                    <strong>${locality_key}</strong> ${badge}<br>
+                    Status: ${status}<br>
+                    Hex: ${hex_id}
+                `);
+
+                marker.on('click', () => {
+                    showDetailPanel('Required Location', {
+                        'Locality': locality_key,
+                        'Status': status,
+                        'Hex ID': hex_id,
+                        'Centroid': `${centroid[0].toFixed(4)}, ${centroid[1].toFixed(4)}`
+                    });
+                });
+
+                marker.addTo(layers.required);
+            });
+
+            console.log(`Rendered ${locations.length} required locations`);
+        }
+    </script>
+</body>
+</html>
